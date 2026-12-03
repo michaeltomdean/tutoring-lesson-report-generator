@@ -198,15 +198,10 @@ MEDIA_FILE_FILTER = (
 # ============================================================
 
 REPORT_SECTION_HEADINGS = (
-    "1. Lesson overview",
-    "2. Learning objectives",
-    "3. Topics covered",
-    "4. Student engagement",
-    "5. Evidence of student understanding",
-    "6. Strengths demonstrated",
-    "7. Areas for improvement",
-    "8. Homework and agreed actions",
-    "9. Recommendations for the next lesson",
+    "What we covered",
+    "What went well",
+    "Where we can improve",
+    "Next lesson",
 )
 REPORT_MISSING_INFORMATION = "I did not record this in the lesson."
 _REPORT_HEADING_LIST = "\n".join(REPORT_SECTION_HEADINGS)
@@ -223,18 +218,14 @@ once, on its own line, in this order:
 
 {_REPORT_HEADING_LIST}
 
-Put exactly one short plain-text paragraph directly below each heading.
-Write two to four sentences when the evidence supports them. Separate sections
-with one blank line. Use no lists, subheadings, or extra sections.
-Do not add a report title, preamble, metadata, placeholders, sign-off or footer.
-Do not use Markdown, HTML, LaTeX, code fences, or special mathematical symbols.
-Write maths in ordinary text, for example "27 divided by 11", "cos 60 degrees",
-"inverse cosine", "one third", and "2.4545 with 45 recurring".
+Write one or two short sentences per heading and aim for 60 to 100 words total.
+Say what we worked on, what went well, what needs practice, and what I plan
+to do next. Use specific details from the transcript. Mention homework only
+if we agreed it. If a section has no supporting information, write
+"{REPORT_MISSING_INFORMATION}"
 
-Use only facts supported by the transcript. In section 8 record only homework
-or actions actually agreed. In section 9 state my proposed next steps based on
-what I observed. When a section has no supporting information, use exactly
-"{REPORT_MISSING_INFORMATION}" as its paragraph.
+Use plain text, write maths in words, and leave one blank line between sections.
+Skip the title, metadata, placeholders, lists and sign-off.
 """.strip()
 
 
