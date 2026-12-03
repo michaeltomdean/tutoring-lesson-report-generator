@@ -1,7 +1,8 @@
 
+import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QPixmap
 
 from PySide6.QtWidgets import (
@@ -35,6 +36,10 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.transcript_segments = []
         self.original_transcript = ""
+
+        documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        self.recording_directory = Path(documents) if documents and Path(documents).is_dir() else Path.home()
+        self.pdf_directory = self.recording_directory if getattr(sys, "frozen", False) else config.OUTPUT_DIR
 
         self.setup_ui()
         self.apply_styles()
@@ -356,18 +361,20 @@ class MainWindow(QMainWindow):
         filename, _ = QFileDialog.getOpenFileName(
             self,
             "Select lesson recording",
-            "",
+            str(self.recording_directory),
             config.MEDIA_FILE_FILTER,
         )
 
         if filename:
+            self.recording_directory = Path(filename).parent
             self.file_input.setText(filename)
 
     def start_transcription(self):
 
-        media_file = self.file_input.text().strip()
+        media_text = self.file_input.text().strip()
+        media_file = Path(media_text).expanduser()
 
-        if not media_file or not Path(media_file).is_file():
+        if not media_text or not media_file.is_file():
 
             QMessageBox.warning(
                 self,
@@ -387,7 +394,7 @@ class MainWindow(QMainWindow):
 
         self.worker = TaskWorker(
             "transcribe",
-            media_file=media_file,
+            media_file=str(media_file.absolute()),
             language=self.language_combo.currentData(),
             diarization=self.diarization_checkbox.isChecked(),
             parent=self,
@@ -554,8 +561,7 @@ class MainWindow(QMainWindow):
             self,
             "Export lesson report",
             str(
-                config.OUTPUT_DIR
-                / config.DEFAULT_REPORT_FILENAME
+                self.pdf_directory / config.DEFAULT_REPORT_FILENAME
             ),
             "PDF files (*.pdf)",
         )
@@ -582,6 +588,7 @@ class MainWindow(QMainWindow):
                 self.report_editor.toPlainText(),
                 edited_transcript=edited_transcript,
             )
+            self.pdf_directory = Path(filename).parent
 
             QMessageBox.information(
                 self,

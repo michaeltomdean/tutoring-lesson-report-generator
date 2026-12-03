@@ -1,7 +1,6 @@
 
 """Central configuration for MTDLessonReportGenerator."""
 
-import os
 from pathlib import Path
 
 
@@ -74,6 +73,7 @@ LOGO_HEIGHT = 60
 # ============================================================
 
 WHISPER_MODEL_NAME = "base"
+WHISPER_MODEL_DIR = MODELS_DIR / f"faster-whisper-{WHISPER_MODEL_NAME}"
 WHISPER_DEVICE = "cpu"
 WHISPER_COMPUTE_TYPE = "int8"
 
@@ -125,11 +125,7 @@ If information is missing, state that clearly.
 
 DIARIZATION_ENABLED = False
 
-DIARIZATION_MODEL_NAME = (
-    "pyannote/speaker-diarization-community-1"
-)
-
-HUGGINGFACE_TOKEN_ENVIRONMENT_VARIABLE = "HUGGINGFACE_TOKEN"
+DIARIZATION_MODEL_DIR = MODELS_DIR / "speaker-diarization-community-1"
 
 DEFAULT_SPEAKER_LABEL = "Unknown"
 
@@ -236,8 +232,6 @@ DIST_DIR = BASE_DIR / "dist"
 
 MACOS_TARGET_ARCHITECTURE = "native"
 
-BUILD_INCLUDE_MODELS = False
-BUILD_INCLUDE_DIARIZATION = False
 BUILD_CREATE_ZIP = True
 BUILD_CREATE_DMG = True
 
@@ -259,15 +253,6 @@ def initialise_directories():
         LOGS_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)
-
-
-def get_huggingface_token():
-    """Retrieve the token securely from the environment."""
-
-    return os.getenv(
-        HUGGINGFACE_TOKEN_ENVIRONMENT_VARIABLE,
-        "",
-    )
 
 
 def resolve_path(path):

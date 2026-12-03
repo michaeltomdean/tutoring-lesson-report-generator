@@ -7,8 +7,6 @@ Supports Windows, macOS and Linux.
 Usage:
     python build.py
     python build.py --debug
-    python build.py --diarization
-    python build.py --include-models
     python build.py --dmg
     python build.py --arch arm64
 """
@@ -68,6 +66,7 @@ HIDDEN_IMPORTS = [
     "services.whisper_service",
     "services.llm_service",
     "services.speaker_service",
+    "pyannote.audio.pipelines.speaker_diarization",
     "workers.task_worker",
     "ui.main_window",
     "exporters.pdf_exporter",
@@ -114,7 +113,7 @@ def package_exists(package):
         return False
 
 
-def check_environment(diarization=False):
+def check_environment():
 
     print_section("Checking build environment")
 
@@ -132,7 +131,7 @@ def check_environment(diarization=False):
     if not package_exists("PyInstaller"):
         raise RuntimeError(
             "PyInstaller is not installed.\n"
-            'Run: pip install -e ".[dev]"'
+            'Run: pip install -e ".[dev,diarization]"'
         )
 
     required_packages = [
@@ -140,10 +139,8 @@ def check_environment(diarization=False):
         "faster_whisper",
         "llama_cpp",
         "reportlab",
+        "pyannote.audio",
     ]
-
-    if diarization:
-        required_packages.append("pyannote.audio")
 
     for package in required_packages:
 
@@ -298,32 +295,10 @@ def create_build_command(args):
             package,
         ])
 
-    # --------------------------------------------------------
-    # Optional speaker diarization
-    # --------------------------------------------------------
-
-    if args.diarization:
-
-        for package in DIARIZATION_PACKAGES:
-
-            if package_exists(package):
-
-                command.extend([
-                    "--collect-all",
-                    package,
-                ])
-
-    else:
-
-        for package in (
-            "pyannote",
-            "torch",
-            "torchaudio",
-            "torchcodec",
-        ):
-
+    for package in DIARIZATION_PACKAGES:
+        if package_exists(package):
             command.extend([
-                "--exclude-module",
+                "--collect-all",
                 package,
             ])
 
@@ -358,7 +333,6 @@ def get_distribution_directory(args):
 
     if IS_MACOS and not args.debug:
 
-        # Place the app and its external resources together.
         release_dir = DIST_DIR / f"{APPLICATION_NAME}-macOS"
 
         release_dir.mkdir(parents=True, exist_ok=True)
@@ -383,57 +357,93 @@ def get_distribution_directory(args):
 # EXTERNAL RESOURCES
 # ============================================================
 
-def copy_external_files(distribution_dir, args):
+def verify_model_files(models_dir):
+    whisper_dir = config.WHISPER_MODEL_DIR.relative_to(config.MODELS_DIR)
+    diarization_dir = config.DIARIZATION_MODEL_DIR.relative_to(config.MODELS_DIR)
+    gguf_file = config.resolve_path(config.LLM_MODEL_PATH).relative_to(config.MODELS_DIR)
 
-    print_section("Copying external resources")
+    required_files = [
+        whisper_dir / "config.json",
+        whisper_dir / "model.bin",
+        whisper_dir / "tokenizer.json",
+        diarization_dir / "config.yaml",
+        diarization_dir / "embedding/pytorch_model.bin",
+        diarization_dir / "segmentation/pytorch_model.bin",
+        diarization_dir / "plda/plda.npz",
+        diarization_dir / "plda/xvec_transform.npz",
+        gguf_file,
+    ]
 
-    if not distribution_dir.is_dir():
-        raise FileNotFoundError(distribution_dir)
+    missing = []
+    for relative_path in required_files:
+        path = models_dir / relative_path
+        if not path.is_file() or path.stat().st_size == 0:
+            missing.append(path)
+            continue
+
+        with path.open("rb") as model_file:
+            if model_file.read(64).startswith(b"version https://git-lfs.github.com/spec/v1"):
+                missing.append(path)
+
+    if missing:
+        paths = "\n".join(f"  {path}" for path in missing)
+        raise FileNotFoundError(f"Missing or incomplete release model files:\n{paths}")
+
+
+def get_resource_directory(distribution_dir, args):
+    if IS_MACOS and not args.debug:
+        return distribution_dir / f"{APPLICATION_NAME}.app" / "Contents" / "Resources"
+
+    return distribution_dir
+
+
+def copy_release_files(distribution_dir, args):
+
+    print_section("Copying release resources")
+
+    resources = get_resource_directory(distribution_dir, args)
+    if not resources.is_dir():
+        raise FileNotFoundError(resources)
 
     shutil.copy2(
         ROOT_DIR / "config.py",
-        distribution_dir / "config.py",
+        resources / "config.py",
     )
 
     if config.ASSETS_DIR.exists():
 
         shutil.copytree(
             config.ASSETS_DIR,
-            distribution_dir / "assets",
+            resources / "assets",
             dirs_exist_ok=True,
         )
 
     else:
 
-        (distribution_dir / "assets").mkdir(
+        (resources / "assets").mkdir(
             exist_ok=True
         )
 
-    if args.include_models and config.MODELS_DIR.exists():
+    print("Copying local AI models...")
 
-        print("Copying local AI models...")
+    destination_models = resources / "models"
+    if destination_models.exists():
+        shutil.rmtree(destination_models)
 
-        shutil.copytree(
-            config.MODELS_DIR,
-            distribution_dir / "models",
-            dirs_exist_ok=True,
-        )
+    shutil.copytree(
+        config.MODELS_DIR,
+        destination_models,
+        ignore=shutil.ignore_patterns(".git", ".cache"),
+    )
 
-    else:
-
-        (distribution_dir / "models").mkdir(
-            exist_ok=True
-        )
-
-    for directory_name in (
-        "output",
-        "temp",
-        "logs",
-    ):
-
-        (distribution_dir / directory_name).mkdir(
-            exist_ok=True
-        )
+    if IS_MACOS and not args.debug:
+        run_command([
+            "codesign",
+            "--force",
+            "--sign",
+            config.MACOS_CODE_SIGN_IDENTITY or "-",
+            str(resources.parent.parent),
+        ])
 
     readme = ROOT_DIR / "README.md"
 
@@ -512,7 +522,7 @@ def create_dmg(distribution_dir):
         "create",
 
         "-volname",
-        config.APPLICATION_DISPLAY_NAME,
+        f"{config.APPLICATION_DISPLAY_NAME} Offline",
 
         "-srcfolder",
         str(distribution_dir),
@@ -566,11 +576,14 @@ def verify_build(distribution_dir, args):
             f"Executable missing: {executable}"
         )
 
-    if not (distribution_dir / "config.py").is_file():
+    resources = get_resource_directory(distribution_dir, args)
+    if not (resources / "config.py").is_file():
 
         raise FileNotFoundError(
-            "External configuration file missing."
+            "Release configuration file missing."
         )
+
+    verify_model_files(resources / "models")
 
     total_size = sum(
         file.stat().st_size
@@ -603,17 +616,9 @@ def main():
         action="store_true",
     )
 
-    parser.add_argument(
-        "--diarization",
-        action="store_true",
-        default=config.BUILD_INCLUDE_DIARIZATION,
-    )
-
-    parser.add_argument(
-        "--include-models",
-        action="store_true",
-        default=config.BUILD_INCLUDE_MODELS,
-    )
+    # Older build invocations can still pass these now-default options.
+    parser.add_argument("--diarization", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--include-models", action="store_true", help=argparse.SUPPRESS)
 
     parser.add_argument(
         "--no-zip",
@@ -645,7 +650,8 @@ def main():
 
     try:
 
-        check_environment(args.diarization)
+        verify_model_files(config.MODELS_DIR)
+        check_environment()
 
         if not args.no_clean:
             clean_build()
@@ -656,10 +662,7 @@ def main():
 
         distribution_dir = get_distribution_directory(args)
 
-        copy_external_files(
-            distribution_dir,
-            args,
-        )
+        copy_release_files(distribution_dir, args)
 
         verify_build(
             distribution_dir,

@@ -4,24 +4,14 @@ import config
 
 class SpeakerDiarizationService:
 
-    def __init__(
-        self,
-        token=None,
-        model_name=config.DIARIZATION_MODEL_NAME,
-    ):
+    def __init__(self, model_path=config.DIARIZATION_MODEL_DIR):
+        model_path = config.resolve_path(model_path)
+        if not (model_path / "config.yaml").is_file():
+            raise FileNotFoundError(f"Local speaker identification model is missing: {model_path}")
+
         from pyannote.audio import Pipeline
 
-        token = token or config.get_huggingface_token()
-
-        if not token:
-            raise RuntimeError(
-                "A Hugging Face access token is required."
-            )
-
-        self.pipeline = Pipeline.from_pretrained(
-            model_name,
-            token=token,
-        )
+        self.pipeline = Pipeline.from_pretrained(model_path)
 
         if self.pipeline is None:
             raise RuntimeError(
@@ -30,7 +20,15 @@ class SpeakerDiarizationService:
 
     def assign_speakers(self, audio_file, segments):
 
-        result = self.pipeline(str(audio_file))
+        from faster_whisper.audio import decode_audio
+        from torch import from_numpy
+
+        sample_rate = 16000
+        waveform = from_numpy(decode_audio(str(audio_file), sampling_rate=sample_rate))
+        result = self.pipeline({
+            "waveform": waveform.unsqueeze(0),
+            "sample_rate": sample_rate,
+        })
 
         annotation = getattr(
             result,

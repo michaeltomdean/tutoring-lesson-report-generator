@@ -10,7 +10,7 @@ Built for MakeTheDifference Tutoring, the Lesson Report Generator gives tutors a
 
 ## Workflow
 
-1. **Choose a lesson recording.** Click **Browse** to select an audio or video file. Leave the language on **Auto detect** or choose it explicitly. Enable **Identify speakers** if you have configured optional speaker diarization.
+1. **Choose a lesson recording.** Click **Browse** to select an audio or video file. Leave the language on **Auto detect** or choose it explicitly. Enable **Identify speakers** to label who speaks when.
 2. **Transcribe and review.** Click **Transcribe recording**. Review the **Transcript** tab and correct names, subject-specific terms, and anything the transcription missed.
 3. **Set the report brief.** Edit **Report instructions** to match the lesson or the audience. The default brief asks for professional British English, evidence drawn from the transcript, and a clear indication when information is unavailable.
 4. **Generate and edit.** Click **Generate report** to draft from the current transcript and instructions. Review and edit the result in the **Lesson Report** tab.
@@ -48,42 +48,51 @@ mtd-lesson-report-generator
 
 ## Model setup
 
-| Component | What you need |
-| --- | --- |
-| **Transcription** | Faster Whisper downloads the configured model on first use. The default is `base`. Change `WHISPER_MODEL_NAME` in [config.py](config.py) to select a different model. |
-| **Report generation** | Place a compatible instruction-following GGUF model at `models/model.gguf`. Set `LLM_MODEL_PATH` in [config.py](config.py) if your file has a different name or location. |
-| **Speaker diarization** | Optional. Install the extra dependencies and configure Hugging Face access as described below. |
+Desktop releases include the three models and run offline from the first launch. On macOS, copy the app from the DMG to Applications. On Windows, extract the whole ZIP before opening the app. **Identify speakers** is available when transcribing. Review its speaker labels alongside the transcript.
 
-### Optional speaker diarization
+### Prepare a release
+
+Install the build and speaker identification dependencies in the activated environment:
 
 ```bash
-python -m pip install -e ".[diarization]"
+python -m pip install -e ".[dev,diarization]"
 ```
 
-Ensure your Hugging Face account has access to the configured pyannote model. Set the `HUGGINGFACE_TOKEN` environment variable before launching the app, then select **Identify speakers** when transcribing. Speaker labels are estimates and should be reviewed alongside the transcript.
+Stage these files in the project's `models/` directory before building:
 
-## Desktop builds
+| Component | Release files |
+| --- | --- |
+| Transcription | Download [Systran's Faster Whisper base model](https://huggingface.co/Systran/faster-whisper-base) into `models/faster-whisper-base/`. To use another Faster Whisper model, update `WHISPER_MODEL_NAME` in [config.py](config.py) and stage its files in the corresponding directory. |
+| Speaker identification | Download the complete [pyannote Community-1 snapshot](https://huggingface.co/pyannote/speaker-diarization-community-1) into `models/speaker-diarization-community-1/`. The release maintainer accepts the model's access conditions and authenticates to download it. Keep the upstream model card and CC BY 4.0 attribution with the snapshot. |
+| Report generation | Place an instruction-following GGUF licensed for redistribution at `models/model.gguf`. If you use a different name, update `LLM_MODEL_PATH` in [config.py](config.py) and keep it under `models/`. Include its license and attribution with the model. |
 
-Build on the platform you intend to distribute to. Use macOS for the `.app` and DMG, and Windows for the `.exe` distribution.
+From the project folder, stage the two Hugging Face snapshots with the CLI:
 
 ```bash
-python -m pip install -e ".[dev]"
+hf download Systran/faster-whisper-base --local-dir models/faster-whisper-base
+hf auth login
+hf download pyannote/speaker-diarization-community-1 --local-dir models/speaker-diarization-community-1
+```
+
+Then build on the target operating system:
+
+```bash
 python build.py
 ```
 
-The builder writes the distribution and archives to `dist/`. It converts the shared application logo into a native icon for the macOS bundle or Windows executable. On macOS, open `LessonReportGenerator.app` inside the `LessonReportGenerator-macOS` folder. On Windows, open `LessonReportGenerator.exe` inside the `LessonReportGenerator` folder. Keep the executable or bundle alongside the supplied `config.py` and `assets/` directory.
+The builder checks the staged models before compiling and copies them into the release under `dist/`. The same model files also work when you run from source. From source, Faster Whisper can still download its configured model when the local copy is absent.
+
+The macOS app contains its own configuration, assets, and models. On Windows, run `build.bat` on the target Windows architecture and open `LessonReportGenerator.exe` inside the extracted `LessonReportGenerator` folder. Keep the EXE, `_internal/`, `config.py`, `assets/`, and `models/` together. Packaged copies start the recording and PDF dialogs in your Documents folder when it is available.
 
 | Build option | Use |
 | --- | --- |
-| `--include-models` | Copy the contents of the project's `models/` directory into the distribution. Otherwise, supply the GGUF model separately in the distributed `models/` folder. |
-| `--diarization` | Include speaker diarization support. Install build dependencies with `python -m pip install -e ".[dev,diarization]"` first. |
 | `--arch arm64` | Target Apple silicon on macOS. The default is the build environment's native architecture. |
 | `--no-dmg` | Skip creating the macOS disk image. |
 | `--no-zip` | Skip creating the ZIP archive. |
 
 ## Configuration and branding
 
-[config.py](config.py) holds the application name, business details, interface colours, model settings, default report instructions, and PDF options. For a packaged release, edit the copy supplied alongside the application.
+[config.py](config.py) holds the application name, business details, interface colours, model settings, default report instructions, and PDF options. For macOS, edit this file before building. For Windows, the release also includes an editable copy alongside the EXE.
 
 | File | Where it appears |
 | --- | --- |

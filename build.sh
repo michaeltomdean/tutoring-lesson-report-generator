@@ -36,19 +36,7 @@ python -m pip install --upgrade pip setuptools wheel
 
 echo "Installing project dependencies..."
 
-EXTRAS="dev"
-
-for argument in "$@"; do
-
-    if [ "$argument" = "--diarization" ]; then
-
-        EXTRAS="dev,diarization"
-
-    fi
-
-done
-
-python -m pip install -e ".[${EXTRAS}]"
+python -m pip install -e ".[dev,diarization]"
 
 # Compile application
 

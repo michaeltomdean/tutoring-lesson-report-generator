@@ -1,6 +1,12 @@
 
+import os
 import sys
 from pathlib import Path
+
+if __name__ == "__main__" and getattr(sys, "frozen", False):
+    from multiprocessing import freeze_support
+
+    freeze_support()
 
 
 # ============================================================
@@ -21,7 +27,7 @@ def get_application_directory():
 
             if parent.suffix == ".app":
 
-                return parent.parent
+                return parent / "Contents" / "Resources"
 
     return executable.parent
 
@@ -32,6 +38,13 @@ sys.path.insert(
     0,
     str(APPLICATION_DIR),
 )
+
+
+os.environ["PYANNOTE_METRICS_ENABLED"] = "0"
+
+if getattr(sys, "frozen", False):
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    sys.dont_write_bytecode = True
 
 
 # ============================================================
@@ -48,7 +61,8 @@ from ui.main_window import MainWindow
 
 def main():
 
-    config.initialise_directories()
+    if not getattr(sys, "frozen", False):
+        config.initialise_directories()
 
     app = QApplication(sys.argv)
 

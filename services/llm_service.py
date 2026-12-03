@@ -1,5 +1,6 @@
 
-from llama_cpp import Llama
+import os
+import sys
 
 import config
 
@@ -17,6 +18,11 @@ class LocalLLMService:
             raise FileNotFoundError(
                 f"LLM model not found: {model_path}"
             )
+
+        if sys.platform == "darwin" and config.LLM_GPU_LAYERS == 0:
+            os.environ.setdefault("GGML_METAL_DEVICES", "0")
+
+        from llama_cpp import Llama
 
         self.llm = Llama(
             model_path=str(model_path),
