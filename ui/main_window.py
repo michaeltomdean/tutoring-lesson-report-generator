@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt
+from PySide6.QtCore import QMimeData, QStandardPaths, Qt
 from PySide6.QtGui import QPixmap
 
 from PySide6.QtWidgets import (
@@ -26,6 +26,15 @@ import config
 
 from workers.task_worker import TaskWorker
 from exporters.pdf_exporter import export_lesson_pdf
+from services.report_format import report_editor_text
+
+
+class ReportEditor(QPlainTextEdit):
+
+    def createMimeDataFromSelection(self):
+        mime_data = QMimeData()
+        mime_data.setText(super().createMimeDataFromSelection().text())
+        return mime_data
 
 
 class MainWindow(QMainWindow):
@@ -232,7 +241,7 @@ class MainWindow(QMainWindow):
             "The lesson transcript will appear here."
         )
 
-        self.report_editor = QPlainTextEdit()
+        self.report_editor = ReportEditor()
 
         self.report_editor.setPlaceholderText(
             "The generated lesson report will appear here."
@@ -527,7 +536,7 @@ class MainWindow(QMainWindow):
 
         elif isinstance(result, str):
 
-            self.report_editor.setPlainText(result)
+            self.report_editor.setPlainText(report_editor_text(result))
 
             self.tabs.setCurrentIndex(1)
 

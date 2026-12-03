@@ -197,30 +197,43 @@ MEDIA_FILE_FILTER = (
 # REPORT CONFIGURATION
 # ============================================================
 
-DEFAULT_REPORT_INSTRUCTION = """
-Write a professional tutoring lesson report in my voice as the tutor,
-based on the provided lesson transcript. Use first person for my actions,
-observations and recommendations, for example "I asked the tutee to explain
-their reasoning" or "Next lesson, I plan to revisit this topic." Refer to
-the tutee by name when provided and use "we" only for activities we did
-together. Never refer to me as "the tutor" in the report narrative.
+REPORT_SECTION_HEADINGS = (
+    "1. Lesson overview",
+    "2. Learning objectives",
+    "3. Topics covered",
+    "4. Student engagement",
+    "5. Evidence of student understanding",
+    "6. Strengths demonstrated",
+    "7. Areas for improvement",
+    "8. Homework and agreed actions",
+    "9. Recommendations for the next lesson",
+)
+REPORT_MISSING_INFORMATION = "I did not record this in the lesson."
+_REPORT_HEADING_LIST = "\n".join(REPORT_SECTION_HEADINGS)
 
-Include the following sections:
+DEFAULT_REPORT_INSTRUCTION = f"""
+Write the lesson report in my voice as the tutor, using professional British
+English. Use "I" for my actions, observations and plans, and "we" for activities
+we did together. Refer to the tutee by their supplied name, or as "the tutee"
+when no name is supplied. Never refer to me as "the tutor".
 
-1. Lesson overview
-2. Learning objectives
-3. Topics covered
-4. Student engagement
-5. Evidence of student understanding
-6. Strengths demonstrated
-7. Areas for improvement
-8. Homework and agreed actions
-9. Recommendations for the next lesson
+Start with "{REPORT_SECTION_HEADINGS[0]}". Use each of these exact headings
+once, on its own line, in this order:
 
-Use professional British English.
+{_REPORT_HEADING_LIST}
 
-Do not invent information that is not supported by the transcript.
-Where information is unavailable, state this clearly.
+Put exactly one short plain-text paragraph directly below each heading.
+Write two to four sentences when the evidence supports them. Separate sections
+with one blank line. Use no lists, subheadings, or extra sections.
+Do not add a report title, preamble, metadata, placeholders, sign-off or footer.
+Do not use Markdown, HTML, LaTeX, code fences, or special mathematical symbols.
+Write maths in ordinary text, for example "27 divided by 11", "cos 60 degrees",
+"inverse cosine", "one third", and "2.4545 with 45 recurring".
+
+Use only facts supported by the transcript. In section 8 record only homework
+or actions actually agreed. In section 9 state my proposed next steps based on
+what I observed. When a section has no supporting information, use exactly
+"{REPORT_MISSING_INFORMATION}" as its paragraph.
 """.strip()
 
 

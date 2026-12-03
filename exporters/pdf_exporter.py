@@ -18,6 +18,7 @@ from reportlab.platypus import (
 )
 
 import config
+from services.report_format import plain_report_line
 
 
 def export_lesson_pdf(
@@ -91,12 +92,13 @@ def export_lesson_pdf(
         )
     )
 
-    story.append(
-        Paragraph(
-            escape(config.PDF_DOCUMENT_TITLE),
-            styles["Heading1"],
+    if not report.strip():
+        story.append(
+            Paragraph(
+                escape(config.PDF_DOCUMENT_TITLE),
+                styles["Heading1"],
+            )
         )
-    )
 
     if config.PDF_INCLUDE_GENERATION_DATE:
 
@@ -117,20 +119,14 @@ def export_lesson_pdf(
 
     if report.strip():
 
-        story.append(
-            Paragraph(
-                "Lesson Report",
-                styles["Heading1"],
-            )
-        )
-
         for line in report.splitlines():
+            line = plain_report_line(line)
 
             if not line.strip():
                 story.append(Spacer(1, 5))
                 continue
 
-            if line.lstrip().startswith("#"):
+            if line.startswith("#") or line in config.REPORT_SECTION_HEADINGS:
 
                 story.append(
                     Paragraph(

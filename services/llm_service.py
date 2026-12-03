@@ -6,6 +6,7 @@ from functools import partial
 
 import config
 from services.hardware import metal_available
+from services.report_format import format_default_report
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,8 @@ class LocalLLMService:
         report = "".join(chunks).strip()
         if not report:
             raise RuntimeError("The language model returned an empty report.")
+        if instruction.partition("\n\nLesson participants:\n")[0] == config.DEFAULT_REPORT_INSTRUCTION:
+            return format_default_report(report)
         return report
 
     def close(self):
