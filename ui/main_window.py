@@ -169,7 +169,7 @@ class MainWindow(QMainWindow):
             label = QLabel(label_text)
             label.setBuddy(field)
             field.setAccessibleName(label_text)
-            field.setPlaceholderText("Required")
+            field.setPlaceholderText("Optional")
             names.addWidget(label)
             names.addWidget(field, 1)
 
@@ -447,18 +447,16 @@ class MainWindow(QMainWindow):
 
             return
 
-        tutor_name = self.tutor_name_input.text().strip()
-        tutee_name = self.tutee_name_input.text().strip()
-        if not tutor_name or not tutee_name:
-            QMessageBox.warning(
-                self,
-                config.APPLICATION_DISPLAY_NAME,
-                "Enter both the tutor and tutee names to generate a report.",
-            )
-            (self.tutee_name_input if tutor_name else self.tutor_name_input).setFocus()
-            return
+        participant_details = []
+        for label, field in (
+            ("Tutor", self.tutor_name_input),
+            ("Tutee", self.tutee_name_input),
+        ):
+            if name := field.text().strip():
+                participant_details.append(f"{label}: {name}")
 
-        instruction += f"\n\nLesson participants:\nTutor: {tutor_name}\nTutee: {tutee_name}"
+        if participant_details:
+            instruction += "\n\nLesson participants:\n" + "\n".join(participant_details)
 
         self.worker = TaskWorker(
             "generate_report",

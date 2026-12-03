@@ -55,7 +55,7 @@ def report_editor_text(report):
 def format_default_report(report):
     """Keep the default report in the configured section layout."""
     headings = {
-        heading.casefold(): heading
+        heading.split(". ", 1)[1].casefold(): heading
         for heading in config.REPORT_SECTION_HEADINGS
     }
     sections = {heading: [] for heading in config.REPORT_SECTION_HEADINGS}
