@@ -198,9 +198,10 @@ MEDIA_FILE_FILTER = (
 # ============================================================
 
 REPORT_SECTION_HEADINGS = (
-    "1. Lesson overview",
-    "2. Progress",
-    "3. Next steps",
+    "What we covered",
+    "What went well",
+    "Where we can improve",
+    "Next lesson",
 )
 REPORT_MISSING_INFORMATION = "I didn't make a note of this."
 _REPORT_HEADING_LIST = "\n".join(REPORT_SECTION_HEADINGS)
@@ -214,8 +215,8 @@ Start with the first heading and use these exact headings in order:
 {_REPORT_HEADING_LIST}
 
 Write one or two short sentences per heading and aim for 60 to 100 words total.
-Say what we worked on, what went well or still needs practice, and what I plan
-to do next. Mention homework only if we agreed it. Use a specific example
+Say what we worked on, what went well, what still needs practice, and what I
+plan to do next. Mention homework only if we agreed it. Use a specific example
 from the transcript where helpful and skip generic praise. If there is nothing
 to say under a heading, write "{REPORT_MISSING_INFORMATION}"
 

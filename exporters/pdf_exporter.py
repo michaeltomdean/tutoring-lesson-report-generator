@@ -13,7 +13,6 @@ from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
     Spacer,
-    PageBreak,
     Image,
 )
 
@@ -143,10 +142,7 @@ def export_lesson_pdf(
                     )
                 )
 
-    if config.PDF_INCLUDE_TRANSCRIPT:
-
-        if report.strip():
-            story.append(PageBreak())
+    if config.PDF_INCLUDE_TRANSCRIPT and not report.strip():
 
         story.append(
             Paragraph(
