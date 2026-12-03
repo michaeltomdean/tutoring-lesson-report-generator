@@ -148,6 +148,24 @@ class MainWindow(QMainWindow):
 
         root.addLayout(settings)
 
+        names = QHBoxLayout()
+
+        self.tutor_name_input = QLineEdit()
+        self.tutee_name_input = QLineEdit()
+
+        for label_text, field in (
+            ("Tutor name", self.tutor_name_input),
+            ("Tutee name", self.tutee_name_input),
+        ):
+            label = QLabel(label_text)
+            label.setBuddy(field)
+            field.setAccessibleName(label_text)
+            field.setPlaceholderText("Optional")
+            names.addWidget(label)
+            names.addWidget(field, 1)
+
+        root.addLayout(names)
+
         # Report instructions
 
         root.addWidget(QLabel("Report instructions"))
@@ -420,6 +438,17 @@ class MainWindow(QMainWindow):
 
             return
 
+        participant_details = []
+        for label, field in (
+            ("Tutor", self.tutor_name_input),
+            ("Tutee", self.tutee_name_input),
+        ):
+            if name := field.text().strip():
+                participant_details.append(f"{label}: {name}")
+
+        if participant_details:
+            instruction += "\n\nLesson participants:\n" + "\n".join(participant_details)
+
         self.worker = TaskWorker(
             "generate_report",
             transcript=transcript,
@@ -539,6 +568,8 @@ class MainWindow(QMainWindow):
 
         self.transcript_editor.setReadOnly(busy)
         self.report_editor.setReadOnly(busy)
+        self.tutor_name_input.setReadOnly(busy)
+        self.tutee_name_input.setReadOnly(busy)
 
         self.update_export_state()
 
@@ -587,6 +618,8 @@ class MainWindow(QMainWindow):
                 self.transcript_segments,
                 self.report_editor.toPlainText(),
                 edited_transcript=edited_transcript,
+                tutor_name=self.tutor_name_input.text().strip(),
+                tutee_name=self.tutee_name_input.text().strip(),
             )
             self.pdf_directory = Path(filename).parent
 

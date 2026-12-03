@@ -25,6 +25,9 @@ def export_lesson_pdf(
     segments,
     report="",
     edited_transcript=None,
+    *,
+    tutor_name="",
+    tutee_name="",
 ):
     page_size = {
         "A4": A4,
@@ -103,6 +106,12 @@ def export_lesson_pdf(
                 styles["Normal"],
             )
         )
+
+    for label, name in (("Tutor", tutor_name), ("Tutee", tutee_name)):
+        if name:
+            story.append(
+                Paragraph(f"{label}: {escape(name)}", styles["Normal"])
+            )
 
     story.append(Spacer(1, 15))
 
