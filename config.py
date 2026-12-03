@@ -41,7 +41,7 @@ LOGS_DIR = BASE_DIR / "logs"
 
 BUSINESS_LOGO_PATH = ASSETS_DIR / "logo.png"
 BUSINESS_DARK_LOGO_PATH = ASSETS_DIR / "logo_dark.png"
-APPLICATION_ICON_PATH = ASSETS_DIR / "icon.png"
+APPLICATION_ICON_PATH = ASSETS_DIR / "application-logo.png"
 
 DEFAULT_REPORT_FILENAME = "Lesson_Report.pdf"
 
@@ -230,9 +230,6 @@ Where information is unavailable, state this clearly.
 APPLICATION_BUNDLE_IDENTIFIER = (
     "com.mtd.lessonreportgenerator"
 )
-
-WINDOWS_ICON_PATH = ASSETS_DIR / "icon.ico"
-MACOS_ICON_PATH = ASSETS_DIR / "icon.icns"
 
 BUILD_DIR = BASE_DIR / "build"
 DIST_DIR = BASE_DIR / "dist"
