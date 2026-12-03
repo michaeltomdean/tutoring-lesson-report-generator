@@ -24,7 +24,7 @@ echo Installing build dependencies...
 python -m pip install --upgrade pip
 if errorlevel 1 goto failed
 
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,diarization]"
 if errorlevel 1 goto failed
 
 echo Compiling application...

@@ -54,29 +54,47 @@ class TaskWorker(QThread):
 
         service = WhisperService()
 
-        self.status.emit("Transcribing recording...")
+        self.status.emit(f"Transcribing recording on {service.device.upper()}…")
 
         result = service.transcribe(
             self.media_file,
             language=self.language,
+            status_callback=self.status.emit,
             progress_callback=lambda value: self.progress.emit(
                 int(value * 0.85) if self.diarization else value
             ),
         )
 
-        if self.diarization:
+        del service
+
+        if self.diarization and result["segments"]:
 
             from services.speaker_service import (
                 SpeakerDiarizationService,
             )
 
-            self.status.emit("Identifying speakers...")
+            self.status.emit("Loading speaker identification model…")
 
             diarizer = SpeakerDiarizationService()
 
+            def speaker_progress(step, _, total=None, completed=None, **kwargs):
+                label = {
+                    "segmentation": "Detecting speech",
+                    "embeddings": "Comparing voices",
+                }.get(step, "Assigning speaker labels")
+                detail = f" ({completed}/{total})" if total and completed is not None else ""
+                self.status.emit(f"{label} on {diarizer.device.upper()}{detail}…")
+                if step == "segmentation":
+                    self.progress.emit(85 + int(6 * completed / total) if detail else 91)
+                elif step == "embeddings":
+                    self.progress.emit(91 + int(8 * completed / total) if detail else 99)
+
+            self.status.emit(f"Identifying speakers on {diarizer.device.upper()}…")
             result["segments"] = diarizer.assign_speakers(
                 self.media_file,
                 result["segments"],
+                hook=speaker_progress,
+                status_callback=self.status.emit,
             )
 
         self.progress.emit(100)
@@ -90,11 +108,16 @@ class TaskWorker(QThread):
         service = LocalLLMService()
 
         try:
-            self.status.emit("Generating lesson report...")
+            self.status.emit(f"Reading transcript on {service.device}…")
+
+            def report_progress(chunks):
+                if chunks == 1 or chunks % 32 == 0:
+                    self.status.emit(f"Writing lesson report on {service.device}…")
 
             report = service.generate(
                 self.instruction,
                 self.transcript,
+                chunk_callback=report_progress,
             )
 
             self.succeeded.emit(report)
