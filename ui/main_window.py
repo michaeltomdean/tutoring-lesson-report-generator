@@ -172,6 +172,7 @@ class MainWindow(QMainWindow):
         self.generate_button = QPushButton(
             "Generate report"
         )
+        self.generate_button.setObjectName("PrimaryAction")
 
         self.generate_button.clicked.connect(
             self.generate_report
@@ -258,22 +259,63 @@ class MainWindow(QMainWindow):
                 padding: 8px;
             }}
 
+            QComboBox {{
+                combobox-popup: 0;
+            }}
+
+            QComboBox QAbstractItemView {{
+                background: {config.INPUT_BACKGROUND_COLOUR};
+                color: {config.TEXT_COLOUR};
+                border: 1px solid {config.BORDER_COLOUR};
+                outline: none;
+                selection-background-color: {config.SECONDARY_COLOUR};
+                selection-color: {config.INPUT_BACKGROUND_COLOUR};
+            }}
+
             QPushButton {{
-                background: {config.PRIMARY_COLOUR};
-                color: white;
-                border: none;
+                background: {config.INPUT_BACKGROUND_COLOUR};
+                color: {config.TEXT_COLOUR};
+                border: 1px solid {config.BORDER_COLOUR};
                 border-radius: 6px;
                 padding: 10px 16px;
                 font-weight: bold;
             }}
 
             QPushButton:hover {{
-                background: {config.ACCENT_COLOUR};
+                background: {config.BACKGROUND_COLOUR};
+                border-color: {config.MUTED_TEXT_COLOUR};
+            }}
+
+            QPushButton:pressed {{
+                background: {config.BORDER_COLOUR};
+            }}
+
+            QPushButton#PrimaryAction:enabled {{
+                background: {config.SECONDARY_COLOUR};
+                color: white;
+                border-color: {config.SECONDARY_COLOUR};
+            }}
+
+            QPushButton#PrimaryAction:enabled:hover {{
+                background: {config.TEXT_COLOUR};
+            }}
+
+            QPushButton#PrimaryAction:enabled:pressed {{
+                background: {config.SECONDARY_COLOUR};
+            }}
+
+            QPushButton:focus {{
+                border-color: {config.PRIMARY_COLOUR};
+            }}
+
+            QPushButton#PrimaryAction:enabled:focus {{
+                border-color: {config.ACCENT_COLOUR};
             }}
 
             QPushButton:disabled {{
-                background: {config.SECONDARY_COLOUR};
+                background: {config.BACKGROUND_COLOUR};
                 color: {config.MUTED_TEXT_COLOUR};
+                border-color: {config.BORDER_COLOUR};
             }}
 
             QProgressBar {{
@@ -292,12 +334,20 @@ class MainWindow(QMainWindow):
             }}
 
             QTabBar::tab {{
-                background: {config.SECONDARY_COLOUR};
+                background: {config.BACKGROUND_COLOUR};
+                color: {config.MUTED_TEXT_COLOUR};
+                border-bottom: 2px solid transparent;
                 padding: 10px 20px;
             }}
 
+            QTabBar::tab:hover {{
+                background: {config.INPUT_BACKGROUND_COLOUR};
+            }}
+
             QTabBar::tab:selected {{
-                border-bottom: 2px solid {config.ACCENT_COLOUR};
+                background: {config.INPUT_BACKGROUND_COLOUR};
+                color: {config.TEXT_COLOUR};
+                border-bottom-color: {config.SECONDARY_COLOUR};
             }}
         """)
 
