@@ -126,6 +126,9 @@ def check_environment(diarization=False):
     if not ENTRY_POINT.is_file():
         raise FileNotFoundError(ENTRY_POINT)
 
+    if (IS_WINDOWS or IS_MACOS) and not config.APPLICATION_ICON_PATH.is_file():
+        raise FileNotFoundError(config.APPLICATION_ICON_PATH)
+
     if not package_exists("PyInstaller"):
         raise RuntimeError(
             "PyInstaller is not installed.\n"
@@ -231,17 +234,14 @@ def create_build_command(args):
         command.append("--windowed")
 
     # --------------------------------------------------------
-    # Windows configuration
+    # PyInstaller converts the shared PNG to ICO or ICNS using Pillow.
     # --------------------------------------------------------
 
-    if IS_WINDOWS:
-
-        if config.WINDOWS_ICON_PATH.is_file():
-
-            command.extend([
-                "--icon",
-                str(config.WINDOWS_ICON_PATH),
-            ])
+    if IS_WINDOWS or IS_MACOS:
+        command.extend([
+            "--icon",
+            str(config.APPLICATION_ICON_PATH),
+        ])
 
     # --------------------------------------------------------
     # macOS configuration
@@ -263,13 +263,6 @@ def create_build_command(args):
             "--target-arch",
             architecture,
         ])
-
-        if config.MACOS_ICON_PATH.is_file():
-
-            command.extend([
-                "--icon",
-                str(config.MACOS_ICON_PATH),
-            ])
 
         if config.MACOS_CODE_SIGN_IDENTITY:
 
