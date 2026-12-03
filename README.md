@@ -84,6 +84,14 @@ The builder checks the staged models before compiling and copies them into the r
 
 The macOS app contains its own configuration, assets, and models. On Windows, run `build.bat` on the target Windows architecture and open `LessonReportGenerator.exe` inside the extracted `LessonReportGenerator` folder. Keep the EXE, `_internal/`, `config.py`, `assets/`, and `models/` together. Packaged copies start the recording and PDF dialogs in your Documents folder when it is available.
 
+### Hardware acceleration
+
+On Apple Silicon, transcription and speaker identification can use MPS, and report generation can offload model layers to Metal. The status line shows the backend while a task runs. Automatic selection falls back to CPU when the installed backend is unavailable.
+
+On NVIDIA systems, CUDA acceleration requires the target machine’s NVIDIA driver plus CUDA-enabled builds of CTranslate2, PyTorch, and llama-cpp-python for the features you want to accelerate. Install those builds in the build environment before packaging. The standard Windows dependency installation may supply CPU builds. Verify on the target machine before distributing a CUDA-enabled release.
+
+To force CPU in `config.py`, set `WHISPER_DEVICE = "cpu"`, `DIARIZATION_DEVICE = "cpu"`, and `LLM_GPU_LAYERS = 0`. The default `LLM_GPU_LAYERS = -1` offloads all layers where the backend permits it.
+
 | Build option | Use |
 | --- | --- |
 | `--arch arm64` | Target Apple silicon on macOS. The default is the build environment's native architecture. |

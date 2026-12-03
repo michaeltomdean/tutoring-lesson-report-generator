@@ -74,8 +74,8 @@ LOGO_HEIGHT = 60
 
 WHISPER_MODEL_NAME = "base"
 WHISPER_MODEL_DIR = MODELS_DIR / f"faster-whisper-{WHISPER_MODEL_NAME}"
-WHISPER_DEVICE = "cpu"
-WHISPER_COMPUTE_TYPE = "int8"
+WHISPER_DEVICE = "auto"
+WHISPER_COMPUTE_TYPE = "auto"
 
 WHISPER_BEAM_SIZE = 5
 WHISPER_VAD_FILTER = True
@@ -105,7 +105,7 @@ LLM_MAX_TOKENS = 4096
 LLM_TEMPERATURE = 0.3
 
 LLM_THREADS = 4
-LLM_GPU_LAYERS = 0
+LLM_GPU_LAYERS = -1
 LLM_VERBOSE = False
 
 LLM_SYSTEM_PROMPT = """
@@ -124,6 +124,7 @@ If information is missing, state that clearly.
 # ============================================================
 
 DIARIZATION_ENABLED = False
+DIARIZATION_DEVICE = "auto"
 
 DIARIZATION_MODEL_DIR = MODELS_DIR / "speaker-diarization-community-1"
 

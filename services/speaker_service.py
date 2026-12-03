@@ -1,14 +1,22 @@
 
+import logging
+import os
+
 import config
+
+logger = logging.getLogger(__name__)
 
 
 class SpeakerDiarizationService:
 
-    def __init__(self, model_path=config.DIARIZATION_MODEL_DIR):
+    def __init__(self, model_path=config.DIARIZATION_MODEL_DIR, device=config.DIARIZATION_DEVICE):
         model_path = config.resolve_path(model_path)
         if not (model_path / "config.yaml").is_file():
             raise FileNotFoundError(f"Local speaker identification model is missing: {model_path}")
 
+        os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
+        import torch
         from pyannote.audio import Pipeline
 
         self.pipeline = Pipeline.from_pretrained(model_path)
@@ -18,17 +26,46 @@ class SpeakerDiarizationService:
                 "Could not load the diarization pipeline."
             )
 
-    def assign_speakers(self, audio_file, segments):
+        self.automatic = device == "auto"
+        if self.automatic:
+            if torch.cuda.is_available():
+                device = "cuda"
+            elif torch.backends.mps.is_available():
+                device = "mps"
+            else:
+                device = "cpu"
+
+        try:
+            self.pipeline.to(torch.device(device))
+        except (RuntimeError, NotImplementedError) as error:
+            if not self.automatic or device == "cpu":
+                raise
+            logger.warning("Speaker identification could not start on %s: %s", device, error)
+            self.pipeline.to(torch.device("cpu"))
+            device = "cpu"
+        self.device = device
+
+    def assign_speakers(self, audio_file, segments, hook=None, status_callback=None):
+        if not segments:
+            return []
 
         from faster_whisper.audio import decode_audio
-        from torch import from_numpy
+        from torch import device, from_numpy
 
         sample_rate = 16000
         waveform = from_numpy(decode_audio(str(audio_file), sampling_rate=sample_rate))
-        result = self.pipeline({
-            "waveform": waveform.unsqueeze(0),
-            "sample_rate": sample_rate,
-        })
+        audio = {"waveform": waveform.unsqueeze(0), "sample_rate": sample_rate}
+        try:
+            result = self.pipeline(audio, hook=hook)
+        except (RuntimeError, NotImplementedError) as error:
+            if not self.automatic or self.device == "cpu":
+                raise
+            logger.warning("Speaker identification failed on %s: %s", self.device, error)
+            if status_callback:
+                status_callback("Speaker identification GPU processing failed. Retrying on CPU…")
+            self.pipeline.to(device("cpu"))
+            self.device = "cpu"
+            result = self.pipeline(audio, hook=hook)
 
         annotation = getattr(
             result,
