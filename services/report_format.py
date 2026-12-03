@@ -42,14 +42,22 @@ def _plain_math(expression):
     return " ".join(expression.split())
 
 
-def report_editor_text(report):
+def report_editor_text(report, *, tutor_name="", tutee_name=""):
     """Prepare generated text for copying from the report editor."""
     lines = (
         re.sub(r"^#{1,6}\s+", "", plain_report_line(line))
         for line in report.splitlines()
         if not line.lstrip().startswith(("```", "~~~"))
     )
-    return "\n".join(lines).strip()
+    return re.sub(
+        r"\b(?:the|my)\s+(tutor|tutee|student|learner)\b",
+        lambda match: (
+            (tutor_name if match[1].casefold() == "tutor" else tutee_name)
+            or match[0]
+        ),
+        "\n".join(lines).strip(),
+        flags=re.IGNORECASE,
+    )
 
 
 def format_default_report(report):

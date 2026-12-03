@@ -214,8 +214,9 @@ _REPORT_HEADING_LIST = "\n".join(REPORT_SECTION_HEADINGS)
 DEFAULT_REPORT_INSTRUCTION = f"""
 Write the lesson report in my voice as the tutor, using professional British
 English. Use "I" for my actions, observations and plans, and "we" for activities
-we did together. Refer to the tutee by their supplied name, or as "the tutee"
-when no name is supplied. Never refer to me as "the tutor".
+we did together. Use the supplied tutee name in the report body. Use that name
+where you would otherwise write "the tutee" or "the student". Refer to me as
+"I", and use my supplied tutor name if you need to name me.
 
 Start with "{REPORT_SECTION_HEADINGS[0]}". Use each of these exact headings
 once, on its own line, in this order:
