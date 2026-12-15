@@ -16,6 +16,18 @@ Built for MakeTheDifference Tutoring, the Lesson Report Generator gives tutors a
 4. **Generate and edit.** Click **Generate report** to draft from the current transcript and instructions. Review and edit the result in the **Lesson Report** tab.
 5. **Export a PDF.** Once both tabs contain text, click **Export PDF**. The default export includes the lesson report and transcript alongside the configured business branding.
 
+### Review tutor and tutee roles
+
+Tick **Identify speakers** or select a value in **Number of speakers** to enable identification before transcription. **Number of speakers** defaults to **2 — One-to-one lesson**. Choose **3** or **4** for additional participants, or **Automatic** if unsure. A fixed count of two can cause a third voice to be attributed to the tutor or tutee.
+
+For two detected voices the local model samples exchanges twice with the labels reversed. If its choices are consistent, **Assign roles** preselects a suggestion. Check the excerpts and choose **Tutor**, **Tutee**, **Other** or **Unknown**. For additional voices or unclear suggestions, assign roles manually. Selecting **Generate report** also opens the review if needed.
+
+After applying, use **Swap roles** to reverse Tutor and Tutee throughout the transcript. To correct one turn, edit its role heading directly. Keep the timestamp if shown, the speech on the next line and a blank line between turns. Split mixed turns manually. Regenerate the report after corrections.
+
+**Tutee evidence** shows up to three selected short tutee turns from the current transcript. The default **What went well** section quotes the first selected turn or uses the missing-information fallback. Custom report instructions receive the evidence without forcing a quotation. Review the context for hints, mistakes and repeated answers before sharing. The app checks where the excerpt came from, but cannot verify independent understanding.
+
+Leave **Identify speakers** off to use the original transcription and reporting workflow.
+
 Transcription runs locally with Faster Whisper, and report generation runs locally with a GGUF model through llama.cpp. Internet access is needed to install dependencies and download any models you have yet to obtain.
 
 ## System requirements

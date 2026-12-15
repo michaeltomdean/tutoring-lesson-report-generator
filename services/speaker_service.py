@@ -45,7 +45,9 @@ class SpeakerDiarizationService:
             device = "cpu"
         self.device = device
 
-    def assign_speakers(self, audio_file, segments, hook=None, status_callback=None):
+    def assign_speakers(
+        self, audio_file, segments, hook=None, status_callback=None, *, num_speakers=None
+    ):
         if not segments:
             return []
 
@@ -56,7 +58,7 @@ class SpeakerDiarizationService:
         waveform = from_numpy(decode_audio(str(audio_file), sampling_rate=sample_rate))
         audio = {"waveform": waveform.unsqueeze(0), "sample_rate": sample_rate}
         try:
-            result = self.pipeline(audio, hook=hook)
+            result = self.pipeline(audio, hook=hook, num_speakers=num_speakers)
         except (RuntimeError, NotImplementedError) as error:
             if not self.automatic or self.device == "cpu":
                 raise
@@ -65,7 +67,7 @@ class SpeakerDiarizationService:
                 status_callback("Speaker identification GPU processing failed. Retrying on CPU…")
             self.pipeline.to(device("cpu"))
             self.device = "cpu"
-            result = self.pipeline(audio, hook=hook)
+            result = self.pipeline(audio, hook=hook, num_speakers=num_speakers)
 
         annotation = getattr(
             result,

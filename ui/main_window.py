@@ -4,29 +4,31 @@ from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QStandardPaths, Qt
 from PySide6.QtGui import QPixmap
-
 from PySide6.QtWidgets import (
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QLineEdit,
-    QFileDialog,
+    QMainWindow,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
+    QPushButton,
+    QScrollArea,
     QTabWidget,
-    QMessageBox,
-    QComboBox,
-    QCheckBox,
+    QVBoxLayout,
+    QWidget,
 )
 
 import config
-
-from workers.task_worker import TaskWorker
 from exporters.pdf_exporter import export_lesson_pdf
 from services.report_format import report_editor_text
+from services.roles import ROLES, parse_turns, relabel
+from workers.task_worker import TaskWorker
 
 
 class ReportEditor(QPlainTextEdit):
@@ -45,6 +47,9 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.transcript_segments = []
         self.original_transcript = ""
+        self.speakers = []
+        self.suggestions = {}
+        self.roles_confirmed = False
 
         documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
         self.recording_directory = Path(documents) if documents and Path(documents).is_dir() else Path.home()
@@ -99,6 +104,7 @@ class MainWindow(QMainWindow):
         header.addStretch()
 
         self.status_label = QLabel("Ready")
+        self.status_label.setWordWrap(True)
 
         header.addWidget(self.status_label)
 
@@ -153,6 +159,19 @@ class MainWindow(QMainWindow):
         )
 
         settings.addWidget(self.diarization_checkbox)
+
+        self.speaker_count_combo = QComboBox()
+        self.speaker_count_combo.addItem("Automatic", None)
+        self.speaker_count_combo.addItem("2 — One-to-one lesson", 2)
+        for count in (3, 4):
+            self.speaker_count_combo.addItem(str(count), count)
+        self.speaker_count_combo.setCurrentIndex(self.speaker_count_combo.findData(2))
+        self.speaker_count_combo.setToolTip("Choosing a speaker count enables Identify speakers.")
+        self.speaker_count_combo.activated.connect(
+            lambda _index: self.diarization_checkbox.setChecked(True)
+        )
+        settings.addWidget(QLabel("Number of speakers"))
+        settings.addWidget(self.speaker_count_combo)
         settings.addStretch()
 
         root.addLayout(settings)
@@ -219,6 +238,10 @@ class MainWindow(QMainWindow):
         self.export_button.setEnabled(False)
 
         actions.addWidget(self.transcribe_button)
+        self.roles_button = QPushButton("Assign roles")
+        self.roles_button.clicked.connect(self.assign_roles)
+        self.roles_button.hide()
+        actions.addWidget(self.roles_button)
         actions.addWidget(self.generate_button)
         actions.addWidget(self.export_button)
 
@@ -257,7 +280,12 @@ class MainWindow(QMainWindow):
             "Lesson Report",
         )
 
+        self.evidence = QPlainTextEdit()
+        self.evidence.setReadOnly(True)
+        self.tabs.addTab(self.evidence, "Tutee evidence")
+        self.tabs.setTabVisible(2, False)
         root.addWidget(self.tabs, 1)
+        self.transcript_editor.textChanged.connect(lambda: self.tabs.setTabVisible(2, False))
 
         self.transcript_editor.textChanged.connect(
             self.update_export_state
@@ -413,7 +441,14 @@ class MainWindow(QMainWindow):
 
         self.transcript_segments = []
         self.original_transcript = ""
+        self.speakers = []
+        self.suggestions = {}
+        self.roles_confirmed = False
 
+        self.roles_button.hide()
+        self.roles_button.setText("Assign roles")
+        self.evidence.clear()
+        self.tabs.setTabVisible(2, False)
         self.transcript_editor.clear()
         self.report_editor.clear()
 
@@ -424,10 +459,72 @@ class MainWindow(QMainWindow):
             media_file=str(media_file.absolute()),
             language=self.language_combo.currentData(),
             diarization=self.diarization_checkbox.isChecked(),
+            num_speakers=self.speaker_count_combo.currentData(),
             parent=self,
         )
 
         self.start_worker()
+
+    def assign_roles(self):
+        text = self.transcript_editor.toPlainText()
+        try:
+            if self.roles_confirmed:
+                mapping = dict(zip(ROLES, ("Unknown", "Tutee", "Tutor", "Other")))
+                self.transcript_editor.setPlainText(relabel(text, mapping))
+                self.status_label.setText("Roles swapped. Regenerate any existing report.")
+                return True
+            turns = parse_turns(text, self.speakers + ["Unknown"])
+        except ValueError as error:
+            QMessageBox.warning(self, "Check transcript", str(error))
+            return False
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Review speaker roles")
+        dialog.resize(620, 440)
+        layout = QVBoxLayout(dialog)
+        intro = QLabel("Check the local suggestions before applying." if self.suggestions
+                       else "Choose roles from the excerpts. Leave uncertain voices as Unknown.")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        panel = QWidget()
+        rows = QVBoxLayout(panel)
+        boxes = {}
+        for speaker in self.speakers:
+            row = QHBoxLayout()
+            row.addWidget(QLabel(speaker))
+            box = boxes[speaker] = QComboBox()
+            box.addItems(ROLES)
+            box.setCurrentText(self.suggestions.get(speaker, "Unknown"))
+            row.addWidget(box)
+            rows.addLayout(row)
+            samples = sorted(
+                (time + speech for time, label, speech in turns if label == speaker),
+                key=len, reverse=True,
+            )
+            preview = QLabel("\n".join(line[:180] for line in samples[:2]))
+            preview.setTextFormat(Qt.TextFormat.PlainText)
+            preview.setWordWrap(True)
+            rows.addWidget(preview)
+        rows.addStretch()
+        scroll.setWidget(panel)
+        layout.addWidget(scroll)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Apply | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if not dialog.exec():
+            return False
+        mapping = {key: box.currentText() for key, box in boxes.items()}
+        mapping["Unknown"] = "Unknown"
+        self.transcript_editor.setPlainText(relabel(text, mapping))
+        self.roles_confirmed = True
+        self.roles_button.setText("Swap roles")
+        self.status_label.setText("Edit individual headings using Tutor, Tutee, Other or Unknown.")
+        return True
 
     def generate_report(self):
 
@@ -458,11 +555,23 @@ class MainWindow(QMainWindow):
             (self.tutee_name_input if tutor_name else self.tutor_name_input).setFocus()
             return
 
+        if self.speakers and not self.roles_confirmed:
+            if not self.assign_roles():
+                return
+            transcript = self.transcript_editor.toPlainText().strip()
+        if self.roles_confirmed:
+            try:
+                parse_turns(transcript)
+            except ValueError as error:
+                QMessageBox.warning(self, "Check role headings", str(error))
+                return
+
         instruction += f"\n\nLesson participants:\nTutor: {tutor_name}\nTutee: {tutee_name}"
 
         self.worker = TaskWorker(
             "generate_report",
             transcript=transcript,
+            role_name=tutee_name if self.roles_confirmed else None,
             instruction=instruction,
             parent=self,
         )
@@ -502,6 +611,9 @@ class MainWindow(QMainWindow):
         if isinstance(result, dict):
 
             self.transcript_segments = result["segments"]
+            self.speakers = result.get("speakers", [])
+            self.suggestions = result.get("suggestions", {})
+            self.roles_button.setVisible(bool(self.speakers))
 
             lines = []
 
@@ -515,7 +627,7 @@ class MainWindow(QMainWindow):
                         f" - {self.format_time(segment['end'])}]"
                     )
 
-                if config.PDF_INCLUDE_SPEAKER_LABELS:
+                if self.speakers or config.PDF_INCLUDE_SPEAKER_LABELS:
                     heading.append(segment["speaker"])
 
                 if heading:
@@ -532,11 +644,21 @@ class MainWindow(QMainWindow):
 
             self.tabs.setCurrentIndex(0)
 
-            self.status_label.setText(
-                "Transcription complete"
-            )
+            if result.get("suggestion_error"):
+                self.status_label.setText("Automatic suggestion failed. Assign roles manually.")
+            elif self.speakers:
+                self.status_label.setText("Transcription complete. Select Assign roles to review voices.")
+            else:
+                self.status_label.setText("Transcription complete")
 
-        elif isinstance(result, str):
+        elif isinstance(result, (str, tuple)):
+            if isinstance(result, tuple):
+                result, sources = result
+                self.evidence.setPlainText(
+                    "Selected tutee turns • Check the surrounding dialogue before crediting "
+                    "independent work.\n\n" + (sources or "No supporting excerpts selected.")
+                )
+                self.tabs.setTabVisible(2, True)
 
             self.report_editor.setPlainText(
                 report_editor_text(
@@ -582,6 +704,7 @@ class MainWindow(QMainWindow):
 
         self.transcribe_button.setEnabled(not busy)
         self.generate_button.setEnabled(not busy)
+        self.roles_button.setEnabled(not busy)
 
         self.transcript_editor.setReadOnly(busy)
         self.report_editor.setReadOnly(busy)
