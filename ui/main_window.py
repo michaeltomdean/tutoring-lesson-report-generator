@@ -166,8 +166,10 @@ class MainWindow(QMainWindow):
         for count in (3, 4):
             self.speaker_count_combo.addItem(str(count), count)
         self.speaker_count_combo.setCurrentIndex(self.speaker_count_combo.findData(2))
-        self.speaker_count_combo.setEnabled(self.diarization_checkbox.isChecked())
-        self.diarization_checkbox.toggled.connect(self.speaker_count_combo.setEnabled)
+        self.speaker_count_combo.setToolTip("Choosing a speaker count enables Identify speakers.")
+        self.speaker_count_combo.activated.connect(
+            lambda _index: self.diarization_checkbox.setChecked(True)
+        )
         settings.addWidget(QLabel("Number of speakers"))
         settings.addWidget(self.speaker_count_combo)
         settings.addStretch()
