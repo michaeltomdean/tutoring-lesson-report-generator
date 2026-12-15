@@ -159,6 +159,17 @@ class MainWindow(QMainWindow):
         )
 
         settings.addWidget(self.diarization_checkbox)
+
+        self.speaker_count_combo = QComboBox()
+        self.speaker_count_combo.addItem("Automatic", None)
+        self.speaker_count_combo.addItem("2 — One-to-one lesson", 2)
+        for count in (3, 4):
+            self.speaker_count_combo.addItem(str(count), count)
+        self.speaker_count_combo.setCurrentIndex(self.speaker_count_combo.findData(2))
+        self.speaker_count_combo.setEnabled(self.diarization_checkbox.isChecked())
+        self.diarization_checkbox.toggled.connect(self.speaker_count_combo.setEnabled)
+        settings.addWidget(QLabel("Number of speakers"))
+        settings.addWidget(self.speaker_count_combo)
         settings.addStretch()
 
         root.addLayout(settings)
@@ -446,6 +457,7 @@ class MainWindow(QMainWindow):
             media_file=str(media_file.absolute()),
             language=self.language_combo.currentData(),
             diarization=self.diarization_checkbox.isChecked(),
+            num_speakers=self.speaker_count_combo.currentData(),
             parent=self,
         )
 

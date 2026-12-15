@@ -18,7 +18,9 @@ Built for MakeTheDifference Tutoring, the Lesson Report Generator gives tutors a
 
 ### Review tutor and tutee roles
 
-Enable **Identify speakers** before transcription. For two detected voices the local model samples exchanges twice with the labels reversed. If its choices are consistent, **Assign roles** preselects a suggestion. Check the excerpts and choose **Tutor**, **Tutee**, **Other** or **Unknown**. For additional voices or unclear suggestions, assign roles manually. Selecting **Generate report** also opens the review if needed.
+Enable **Identify speakers** before transcription. **Number of speakers** defaults to **2 — One-to-one lesson**. Choose **3** or **4** for additional participants, or **Automatic** if unsure. A fixed count of two can cause a third voice to be attributed to the tutor or tutee.
+
+For two detected voices the local model samples exchanges twice with the labels reversed. If its choices are consistent, **Assign roles** preselects a suggestion. Check the excerpts and choose **Tutor**, **Tutee**, **Other** or **Unknown**. For additional voices or unclear suggestions, assign roles manually. Selecting **Generate report** also opens the review if needed.
 
 After applying, use **Swap roles** to reverse Tutor and Tutee throughout the transcript. To correct one turn, edit its role heading directly. Keep the timestamp if shown, the speech on the next line and a blank line between turns. Split mixed turns manually. Regenerate the report after corrections.
 

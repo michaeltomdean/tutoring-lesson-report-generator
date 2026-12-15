@@ -18,6 +18,7 @@ class TaskWorker(QThread):
         media_file=None,
         language=config.DEFAULT_LANGUAGE,
         diarization=False,
+        num_speakers=2,
         instruction=None,
         transcript=None,
         role_name=None,
@@ -29,6 +30,7 @@ class TaskWorker(QThread):
         self.media_file = media_file
         self.language = language
         self.diarization = diarization
+        self.num_speakers = num_speakers
         self.instruction = instruction
         self.transcript = transcript
         self.role_name = role_name
@@ -96,6 +98,7 @@ class TaskWorker(QThread):
                 self.media_file,
                 result["segments"],
                 hook=speaker_progress,
+                num_speakers=self.num_speakers,
                 status_callback=self.status.emit,
             )
 
