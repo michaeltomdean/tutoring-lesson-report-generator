@@ -25,6 +25,10 @@ class LocalLLMService:
                 f"LLM model not found: {model_path}"
             )
 
+        self.model_path = model_path
+        self._load_model(context_size)
+
+    def _load_model(self, context_size):
         gpu_layers = config.LLM_GPU_LAYERS
         if sys.platform == "darwin" and (gpu_layers == 0 or not metal_available()):
             os.environ.setdefault("GGML_METAL_DEVICES", "0")
@@ -36,7 +40,7 @@ class LocalLLMService:
             gpu_layers = 0
 
         options = {
-            "model_path": str(model_path),
+            "model_path": str(self.model_path),
             "n_ctx": context_size,
             "n_threads": config.LLM_THREADS,
             "verbose": config.LLM_VERBOSE,
@@ -51,9 +55,11 @@ class LocalLLMService:
             gpu_layers = 0
 
         self.device = ("Metal" if sys.platform == "darwin" else "GPU") if gpu_layers else "CPU"
+        self.context_size = context_size
         self._disable_thinking()
 
     def _disable_thinking(self):
+        self.formatter = None
         template = self.llm.metadata.get("tokenizer.chat_template", "")
         if "enable_thinking" not in template:
             return
@@ -71,9 +77,35 @@ class LocalLLMService:
             bos_token=self.llm.detokenize([bos_id], special=True).decode() if bos_id >= 0 else "",
             stop_token_ids=[eos_id] if eos_id >= 0 else [],
         )
-        self.llm.chat_handler = chat_formatter_to_chat_completion_handler(
-            partial(formatter, enable_thinking=False)
-        )
+        self.formatter = partial(formatter, enable_thinking=False)
+        self.llm.chat_handler = chat_formatter_to_chat_completion_handler(self.formatter)
+
+    def _ensure_context(self, messages, max_tokens):
+        if self.formatter:
+            # Match llama.cpp's chat handler, including template and special tokens.
+            formatted = self.formatter(messages=messages)
+            prompt = formatted.prompt
+            add_bos = not formatted.added_special
+        else:
+            # Allow for chat delimiters on replacement models with other handlers.
+            prompt = "\n".join(message["content"] for message in messages)
+            add_bos = True
+
+        count = len(self.llm.tokenize(prompt.encode(), add_bos=add_bos, special=True))
+        if not self.formatter:
+            count += 128
+        required = count + max_tokens
+        if required <= self.context_size:
+            return
+        if required > config.LLM_MAX_CONTEXT_SIZE:
+            raise ValueError(
+                f"The lesson and instructions need {count:,} tokens plus {max_tokens:,} "
+                f"reserved for the report. The limit is {config.LLM_MAX_CONTEXT_SIZE:,} "
+                "tokens. Shorten the transcript or split the lesson into parts."
+            )
+
+        self.close()
+        self._load_model(config.LLM_MAX_CONTEXT_SIZE)
 
     def generate(
         self,
@@ -82,21 +114,23 @@ class LocalLLMService:
         max_tokens=config.LLM_MAX_TOKENS,
         chunk_callback=None,
     ):
+        messages = [
+            {
+                "role": "system",
+                "content": config.LLM_SYSTEM_PROMPT,
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Report instructions:\n{instruction}\n\n"
+                    f"Lesson transcript:\n{transcript}\n\n"
+                    "Generate only the requested report."
+                ),
+            },
+        ]
+        self._ensure_context(messages, max_tokens)
         response = self.llm.create_chat_completion(
-            messages=[
-                {
-                    "role": "system",
-                    "content": config.LLM_SYSTEM_PROMPT,
-                },
-                {
-                    "role": "user",
-                    "content": (
-                        f"Report instructions:\n{instruction}\n\n"
-                        f"Lesson transcript:\n{transcript}\n\n"
-                        "Generate only the requested report."
-                    ),
-                },
-            ],
+            messages=messages,
             temperature=config.LLM_TEMPERATURE,
             max_tokens=max_tokens,
             stream=True,
@@ -117,6 +151,7 @@ class LocalLLMService:
 
     def close(self):
         close = getattr(self.llm, "close", None)
+        self.llm = None
 
         if callable(close):
             close()

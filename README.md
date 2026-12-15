@@ -6,7 +6,7 @@ Built for MakeTheDifference Tutoring, the Lesson Report Generator gives tutors a
 
 ![Lesson Report Generator showing the recording controls, report instructions, and transcript and report tabs](assets/picture-of-application.png)
 
-[Workflow](#workflow) · [Setup](#set-up-from-source) · [Models](#model-setup) · [Desktop builds](#desktop-builds) · [Configuration](#configuration-and-branding)
+[Workflow](#workflow) · [System requirements](#system-requirements) · [Setup](#set-up-from-source) · [Models](#model-setup) · [Desktop builds](#desktop-builds) · [Configuration](#configuration-and-branding)
 
 ## Workflow
 
@@ -17,6 +17,24 @@ Built for MakeTheDifference Tutoring, the Lesson Report Generator gives tutors a
 5. **Export a PDF.** Once both tabs contain text, click **Export PDF**. The default export includes the lesson report and transcript alongside the configured business branding.
 
 Transcription runs locally with Faster Whisper, and report generation runs locally with a GGUF model through llama.cpp. Internet access is needed to install dependencies and download any models you have yet to obtain.
+
+## System requirements
+
+These recommendations assume the 2.6 GB Qwen3.5-4B report model. Other GGUF models can change memory and storage needs.
+
+| Component | What you need |
+| --- | --- |
+| Operating system | Desktop builds are available for macOS and Windows. To run on Linux, use the source setup below. |
+| Processor and graphics | The app can run on the CPU. A compatible GPU is optional and can speed up longer lessons. See [Hardware acceleration](#hardware-acceleration). |
+| Memory | **16 GB of RAM or unified memory recommended** for long lessons. This is a planning estimate, not a tested minimum. |
+| Storage | Allow **10 GB free** for the download and installation, plus space for recordings and exports. The local macOS build occupies about 4 GB once installed. |
+| Python | Desktop builds include Python. Running from source requires Python 3.10 or newer and the dependencies below. |
+
+### Memory for long lessons
+
+The app starts with a 32,768-token context and switches to 65,536 tokens when needed. Both limits include the transcript, instructions, chat formatting and up to 4,096 tokens for the report. A 55,000-token transcript leaves 6,440 tokens for instructions and formatting after reserving the report allowance.
+
+On a 16 GB Apple Silicon Mac, the model weights and buffers together accounted for approximately **4.9 GB at 32k** and **7 GB at 64k** during initialisation. These figures exclude the rest of the app, macOS and other applications. Peak usage during a full-length report may be higher. If the lesson exceeds the 64k limit, shorten the transcript or generate separate reports for each part.
 
 ## Set up from source
 
