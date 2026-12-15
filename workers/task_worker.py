@@ -20,6 +20,7 @@ class TaskWorker(QThread):
         diarization=False,
         instruction=None,
         transcript=None,
+        role_name=None,
         parent=None,
     ):
         super().__init__(parent)
@@ -30,6 +31,7 @@ class TaskWorker(QThread):
         self.diarization = diarization
         self.instruction = instruction
         self.transcript = transcript
+        self.role_name = role_name
 
     def run(self):
         try:
@@ -97,6 +99,27 @@ class TaskWorker(QThread):
                 status_callback=self.status.emit,
             )
 
+            del diarizer
+            speakers = list(dict.fromkeys(
+                s["speaker"] for s in result["segments"]
+                if s["speaker"] != config.DEFAULT_SPEAKER_LABEL
+            ))
+            result["speakers"] = speakers
+            if len(speakers) == 2:
+                from services.llm_service import LocalLLMService
+                from services.roles import suggest_roles
+
+                self.status.emit("Suggesting speaker roles locally…")
+                try:
+                    model = LocalLLMService(context_size=8192)
+                    try:
+                        result["suggestions"] = suggest_roles(model, result["segments"], speakers)
+                    finally:
+                        model.close()
+                except Exception as exc:  # noqa: BLE001 - optional model must not discard transcription
+                    # Keep a successful transcript available even if inference fails.
+                    result["suggestion_error"] = str(exc)
+
         self.progress.emit(100)
         self.succeeded.emit(result)
 
@@ -113,6 +136,16 @@ class TaskWorker(QThread):
             def report_progress(chunks):
                 if chunks == 1 or chunks % 32 == 0:
                     self.status.emit(f"Writing lesson report on {service.device}…")
+
+            if self.role_name:
+                from services.roles import generate_with_roles
+
+                report, sources = generate_with_roles(
+                    service, self.instruction, self.transcript, self.role_name,
+                    report_progress, self.status.emit,
+                )
+                self.succeeded.emit((report, sources))
+                return
 
             report = service.generate(
                 self.instruction,
